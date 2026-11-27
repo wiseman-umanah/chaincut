@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "ChainCut",
+    "slug": "chaincut",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "chaincut",
+    "userInterfaceStyle": "light",
+    "runtimeVersion": { "policy": "appVersion" },
+    "updates": {
+      "url": "https://u.expo.dev/REPLACE_WITH_EAS_PROJECT_ID",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "android": {
+      "package": "app.chaincut.creator",
+      "adaptiveIcon": {
+        "backgroundColor": "#0b0b0b",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-video",
+      "expo-document-picker",
+      "expo-updates",
+      "react-native-compressor",
+      ["expo-splash-screen", { "backgroundColor": "#ffffff", "image": "./assets/splash-icon.png", "imageWidth": 220 }],
+      ["expo-local-authentication", { "faceIDPermission": "Allow ChainCut to use Face ID to unlock and confirm payments." }],
+      ["expo-media-library", { "photosPermission": "ChainCut reads your videos so you can choose footage to edit.", "isAccessMediaLocationEnabled": false }],
+      ["expo-camera", { "cameraPermission": "ChainCut uses the camera to scan a Solana address QR code." }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

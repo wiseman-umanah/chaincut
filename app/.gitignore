@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.apk
+*.aab
+.env
+.env.*
+expo-env.d.ts

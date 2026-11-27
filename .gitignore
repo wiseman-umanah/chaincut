@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+server/data/
+web/dist/
+app/.expo/
+app/dist/
+app/android/
+app/ios/
+*.log
+.DS_Store
+server/data-e2e/
