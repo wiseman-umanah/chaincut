@@ -57,6 +57,9 @@ export const config = {
   groqModel: env('GROQ_MODEL'),
   resendKey: env('RESEND_API_KEY'),
   emailFrom: env('EMAIL_FROM', 'ChainCut <onboarding@resend.dev>'),
+  // Until email sending (Resend) is set up, the verification code is returned to the app, which fills it in
+  // automatically. OTP_AUTOFILL=1 forces this on, 0 forces it off; by default it's on only when RESEND_API_KEY is unset.
+  otpAutofill: env('OTP_AUTOFILL') === '1' || (env('OTP_AUTOFILL') !== '0' && !env('RESEND_API_KEY')),
 };
 
 export const usd = (micro: number | string | bigint) => Number(micro) / 1e6;

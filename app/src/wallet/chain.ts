@@ -33,7 +33,11 @@ export async function fetchBalances(rpc: Rpc, owner: string, usdcMint: string): 
     const ata = await usdcAta(owner, usdcMint);
     const res = await rpc.getTokenAccountBalance(ata).send();
     usdc = BigInt(res.value.amount);
-  } catch { /* account not created yet */ }
+  } catch (e) {
+    // Only "token account not created yet" means a zero balance; anything else (e.g. a missing crypto
+    // capability) must surface instead of silently showing 0 USDC.
+    if (!/could not find account|invalid param/i.test(String((e as Error)?.message ?? e))) throw e;
+  }
   return { usdcMicro: usdc, lamports: BigInt(sol.value) };
 }
 

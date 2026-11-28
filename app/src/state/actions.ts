@@ -2,7 +2,7 @@
 import '../wallet/polyfills';
 import { getBase58Decoder } from '@solana/kit';
 import {
-  api, ApiErr, authHeaders, getBase, getToken, MOCK, setBase, setReauth, setToken, uploadFile, DEFAULT_API_URL,
+  api, ApiErr, authHeaders, getBase, getToken, MOCK, setBase, setReauth, setToken, uploadFile, uploadClip, DEFAULT_API_URL,
 } from '../api/client';
 import type { AppConfig, JobStatus, Me, ProjectSummary, User, WalletInfo } from '../api/types';
 import { MOCK_CONFIG, mockSeedUser, mockReset } from '../api/mock';
@@ -311,7 +311,7 @@ export async function startEdit(): Promise<void> {
         setPct(0, `Optimising clip ${i + 1} of ${total}`);
         uri = await compressVideo(c.uri, (p) => setPct(p * 0.3, `Optimising clip ${i + 1} of ${total}`));
       }
-      const clip = await uploadFile<{ id: string }>(`/api/projects/${pid}/clips`, uri, { kind: c.kind, position: String(i), name: c.name }, (p) => setPct(0.3 + p * 0.7, `Uploading clip ${i + 1} of ${total}`));
+      const clip = await uploadClip<{ id: string }>(pid, uri, { kind: c.kind, position: String(i), name: c.name }, (p) => setPct(0.3 + p * 0.7, `Uploading clip ${i + 1} of ${total}`), c.kind === 'photo' ? 'image/jpeg' : 'video/mp4');
       updateDraft((x) => ({ ...x, clips: x.clips.map((cc, ci) => (ci === i ? { ...cc, remoteId: clip.id } : cc)) }));
       doneUnits++;
     }

@@ -6,7 +6,7 @@ import {
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgGrad, Rect, Stop, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgGrad, Rect, Stop, Path, SvgXml } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { C, F, Weight } from './theme';
 import { Icon, IconName } from './Icon';
@@ -68,11 +68,16 @@ export function Title({ text, size = 52, accent = C.a1, style }: { text: string;
 }
 
 /** Inline brand wordmark. */
-export function Brand({ size = 22 }: { size?: number }) {
+// branding/logo/chaincut-logo-mark.svg (the interlocking chain mark on the black rounded square).
+const MARK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="ChainCut logo mark"><g transform="translate(0 0) scale(1)"><rect width="200" height="200" rx="46" fill="#0b0b0b"/><g transform="translate(100 100) scale(1.22) translate(-97 -100)"><rect x="34" y="70" width="84" height="60" rx="30" fill="none" stroke="#cfd8ff" stroke-width="14"/><path d="M160 114A30 30 0 0 1 136 130H112A30 30 0 0 1 112 70H136A30 30 0 0 1 160 86" fill="none" stroke="#e1f2ae" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><clipPath id="lo"><rect x="78" y="101" width="50" height="40"/></clipPath><rect x="34" y="70" width="84" height="60" rx="30" fill="none" stroke="#cfd8ff" stroke-width="14" clip-path="url(#lo)"/></g></g></svg>';
+export function Brand({ size = 22, mark = true }: { size?: number; mark?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-      <T w="b" size={size} ls={-0.04}>chain</T>
-      <T serif size={size * 1.1} ls={-0.01}>cut</T>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.36) }}>
+      {mark ? <SvgXml xml={MARK_SVG} width={Math.round(size * 1.3)} height={Math.round(size * 1.3)} accessibilityLabel="ChainCut" /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+        <T w="b" size={size} ls={-0.04}>chain</T>
+        <T serif size={size * 1.1} ls={-0.01}>cut</T>
+      </View>
     </View>
   );
 }
@@ -363,20 +368,26 @@ export function Dots({ n, total = 6 }: { n: number; total?: number }) {
   );
 }
 export function Pad({ onKey, onFace }: { onKey: (k: string) => void; onFace?: () => void }) {
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'face', '0', 'del'];
+  // Four explicit rows of three equal keys. (A wrapping grid of 31.4%-wide keys plus gaps overflowed the
+  // 300px max width and fell back to two keys per row.)
+  const rows = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['face', '0', 'del']];
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, maxWidth: 300, alignSelf: 'center', marginTop: 12, width: '100%' }}>
-      {keys.map((k) => {
-        const ghost = k === 'face' || k === 'del';
-        const cell = { width: '31.4%' as const, minHeight: 56 };
-        if (k === 'face' && !onFace) return <View key={k} style={cell} />;
-        return (
-          <Pressable key={k} onPress={() => { Haptics.selectionAsync().catch(() => {}); k === 'face' ? onFace?.() : onKey(k); }} accessibilityLabel={k === 'del' ? 'Delete' : k === 'face' ? 'Use biometrics' : k}
-            style={({ pressed }) => [cell, { borderRadius: 18, backgroundColor: ghost ? 'transparent' : C.fill, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
-            {k === 'face' ? <Icon name="face" size={24} /> : k === 'del' ? <Icon name="del" size={24} /> : <T w="s" size={24}>{k}</T>}
-          </Pressable>
-        );
-      })}
+    <View style={{ width: '100%', maxWidth: 320, alignSelf: 'center', marginTop: 12, gap: 10 }}>
+      {rows.map((row) => (
+        <View key={row.join('')} style={{ flexDirection: 'row', gap: 10 }}>
+          {row.map((k) => {
+            const ghost = k === 'face' || k === 'del';
+            const cell = { flex: 1, height: 60 };
+            if (k === 'face' && !onFace) return <View key={k} style={cell} />;
+            return (
+              <Pressable key={k} onPress={() => { Haptics.selectionAsync().catch(() => {}); k === 'face' ? onFace?.() : onKey(k); }} accessibilityLabel={k === 'del' ? 'Delete' : k === 'face' ? 'Use biometrics' : k}
+                style={({ pressed }) => [cell, { borderRadius: 18, backgroundColor: ghost ? 'transparent' : C.fill, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+                {k === 'face' ? <Icon name="face" size={24} /> : k === 'del' ? <Icon name="del" size={24} /> : <T w="s" size={24}>{k}</T>}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }

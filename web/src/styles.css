@@ -26,7 +26,8 @@ h1,h2,p{margin:0}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
-.brand{font-size:22px;font-weight:700;letter-spacing:-.04em}
+.brand{font-size:22px;font-weight:700;letter-spacing:-.04em;display:inline-flex;align-items:center}
+.brand-mark{width:1.3em;height:1.3em;margin-right:.36em;flex:none}
 .brand em{font-size:1.1em}
 .cap{font-size:13px;font-weight:500;color:var(--mute)}
 .num{font-variant-numeric:tabular-nums}

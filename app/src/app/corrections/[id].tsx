@@ -71,7 +71,7 @@ export default function Corrections() {
         <T w="m" size={15} color={C.mute} style={{ marginTop: 8 }}>{d.project.name} · Version {share?.round ?? vn} · {client} asked for changes {whenLabel(share?.updatedAt ?? new Date().toISOString()).toLowerCase()}</T>
 
         <View style={{ marginTop: 20 }}>
-          <VideoBox ref={player} url={abs(latest?.previewUrl ?? latest?.videoUrl)} seed={seedOf(id!)}>
+          <VideoBox ref={player} width={260} url={abs(latest?.previewUrl ?? latest?.videoUrl)} seed={seedOf(id!)}>
             {cur ? (
               <View style={{ position: 'absolute', left: 10, right: 10, bottom: 56, padding: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.55)' }}>
                 <T w="s" size={14} color="#fff" style={{ lineHeight: 19 }}><T w="s" size={14} color={C.a2} num>{cur.tSec != null ? fmt(cur.tSec) : '–'}  </T>{cur.text}</T>

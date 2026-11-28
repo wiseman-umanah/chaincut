@@ -1,0 +1,14 @@
+# Docker build context is the repo root (the server image needs server/, shared/ and web/dist).
+**/node_modules
+**/.env
+**/.env.*
+server/data
+server/data-*
+app
+reference
+branding
+docs
+.git
+web/src
+web/public
+web/test

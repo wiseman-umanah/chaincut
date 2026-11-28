@@ -145,7 +145,7 @@ export function Pop({ children, onClose, label }: { children: ReactNode; onClose
 
 // ---------- layout ----------
 export function Header({ right }: { right: ReactNode }) {
-  return <header className="top"><a className="brand" href="/" onClick={(e) => e.preventDefault()} style={{ color: 'inherit', textDecoration: 'none' }}>chain<em>cut</em></a>{right}</header>;
+  return <header className="top"><a className="brand" href="/" onClick={(e) => e.preventDefault()} style={{ color: 'inherit', textDecoration: 'none' }}><img className="brand-mark" src="/mark.svg" alt="" width="28" height="28" />chain<em>cut</em></a>{right}</header>;
 }
 
 /** "Founder story" -> Founder <em>story</em> */

@@ -68,6 +68,7 @@ async function main() {
 
   const server = app.listen(config.port, () => {
     console.log(`\nChainCut server on http://localhost:${config.port}  (public: ${config.publicUrl || 'set PUBLIC_URL for share links'})`);
+    if (config.otpAutofill) console.warn('[email] OTP auto-fill is ON: verification codes are returned to the app (set RESEND_API_KEY, or OTP_AUTOFILL=0, to send them by email instead)');
   });
   server.requestTimeout = 0; // allow large uploads
   server.headersTimeout = 65_000;

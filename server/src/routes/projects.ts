@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import multer from 'multer';
 import type { Extras } from '../../../shared/types.js';
 import { config, DATA_DIR, toMicro } from '../config.js';
@@ -47,27 +47,94 @@ projects.patch('/api/projects/:id', async (req, res) => {
 
 async function ownProjectMw(req: any, _res: any, next: any) { await ownedProject(req.userRow.id, req.params.id); next(); }
 
+/** Shared clip processing for multipart and chunked uploads. Takes ownership of `filePath` (moved or deleted). */
+async function ingestClip(pid: string, filePath: string, meta: { originalname: string; mimetype: string; kind?: string; position?: unknown; name?: unknown }) {
+  const isPhoto = meta.kind === 'photo' || meta.mimetype.startsWith('image/');
+  const pr = await probe(filePath).catch(() => null);
+  if (!pr || !pr.hasVideo) throw bad('bad_media', 'That file is not a video or photo we can read');
+  const dur = isPhoto ? 3 : pr.duration;
+  const tot = await db.get('SELECT COALESCE(SUM(duration_sec),0) AS s, COUNT(*) AS c FROM clips WHERE project_id = ?', [pid]);
+  if (Number(tot.s) + dur > config.maxInputSec + 1) throw bad('too_long', 'ChainCut takes up to 10 minutes of footage per project');
+  const id = nid();
+  const ext = (path.extname(meta.originalname) || (isPhoto ? '.jpg' : '.mp4')).toLowerCase().slice(0, 8);
+  const key = `projects/${pid}/clips/${id}${ext}`;
+  await storage.putFile(key, filePath, true);
+  const position = meta.position !== undefined && meta.position !== '' && Number.isFinite(Number(meta.position)) ? Math.round(Number(meta.position)) : Number(tot.c);
+  const name = str(meta.name, 80) || safeName(meta.originalname) || `Clip ${Number(tot.c) + 1}`;
+  await db.run('INSERT INTO clips(id, project_id, kind, storage_key, name, duration_sec, width, height, position) VALUES(?,?,?,?,?,?,?,?,?)', [id, pid, isPhoto ? 'photo' : 'video', key, name, dur, pr.width, pr.height, position]);
+  await db.run('UPDATE projects SET input_sec = ?, updated_at = ? WHERE id = ?', [Number(tot.s) + dur, nowIso(), pid]);
+  return clipView(await db.get('SELECT * FROM clips WHERE id = ?', [id]));
+}
+
 projects.post('/api/projects/:id/clips', ownProjectMw, upload.single('file'), async (req, res) => {
   const f = req.file;
   try {
     if (!f) throw bad('file_required', 'Attach a video or photo as "file"');
-    const pid = req.params.id;
-    const isPhoto = req.body?.kind === 'photo' || f.mimetype.startsWith('image/');
-    const pr = await probe(f.path).catch(() => null);
-    if (!pr || !pr.hasVideo) throw bad('bad_media', 'That file is not a video or photo we can read');
-    const dur = isPhoto ? 3 : pr.duration;
-    const tot = await db.get('SELECT COALESCE(SUM(duration_sec),0) AS s, COUNT(*) AS c FROM clips WHERE project_id = ?', [pid]);
-    if (Number(tot.s) + dur > config.maxInputSec + 1) throw bad('too_long', 'ChainCut takes up to 10 minutes of footage per project');
-    const id = nid();
-    const ext = (path.extname(f.originalname) || (isPhoto ? '.jpg' : '.mp4')).toLowerCase().slice(0, 8);
-    const key = `projects/${pid}/clips/${id}${ext}`;
-    await storage.putFile(key, f.path, true);
-    const position = req.body?.position !== undefined && Number.isFinite(Number(req.body.position)) ? Math.round(Number(req.body.position)) : Number(tot.c);
-    const name = str(req.body?.name, 80) || safeName(f.originalname) || `Clip ${Number(tot.c) + 1}`;
-    await db.run('INSERT INTO clips(id, project_id, kind, storage_key, name, duration_sec, width, height, position) VALUES(?,?,?,?,?,?,?,?,?)', [id, pid, isPhoto ? 'photo' : 'video', key, name, dur, pr.width, pr.height, position]);
-    await db.run('UPDATE projects SET input_sec = ?, updated_at = ? WHERE id = ?', [Number(tot.s) + dur, nowIso(), pid]);
-    res.status(201).json(await clipView(await db.get('SELECT * FROM clips WHERE id = ?', [id])));
+    res.status(201).json(await ingestClip(String(req.params.id), f.path, { originalname: f.originalname, mimetype: f.mimetype, kind: req.body?.kind, position: req.body?.position, name: req.body?.name }));
   } catch (e) { await cleanup(f); throw e; }
+});
+
+// ---- chunked clip upload ----
+// Large clips go up in pieces: Cloudflare quick tunnels cap one request at 100 MB, and one long request is
+// fragile on mobile networks. Each chunk is written at an explicit offset, so a retried or resumed chunk is safe.
+const CHUNK_MAX = 16 * 1024 * 1024;
+const MAX_CLIP_BYTES = 2 * 1024 * 1024 * 1024;
+const upDir = path.join(DATA_DIR, 'tmp');
+const upPath = (uid: string) => path.join(upDir, `up_${uid}.part`);
+const upMetaPath = (uid: string) => path.join(upDir, `up_${uid}.json`);
+interface UpMeta { pid: string; userId: string; size: number; name: string; mimeType: string; createdAt: string }
+async function upMeta(req: any): Promise<UpMeta> {
+  const uid = String(req.params.uploadId);
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(uid)) throw new ApiErr(404, 'not_found', 'Upload not found');
+  const m = parseJson<UpMeta | null>(await fs.readFile(upMetaPath(uid), 'utf8').catch(() => null), null);
+  if (!m || m.pid !== req.params.id || m.userId !== req.userRow.id) throw new ApiErr(404, 'not_found', 'Upload not found');
+  return m;
+}
+const partSize = async (uid: string) => (await fs.stat(upPath(uid)).catch(() => null))?.size ?? 0;
+
+projects.post('/api/projects/:id/uploads', ownProjectMw, async (req, res) => {
+  const size = Number(req.body?.size);
+  if (!Number.isInteger(size) || size <= 0) throw bad('bad_size', 'size must be the file size in bytes');
+  if (size > MAX_CLIP_BYTES) throw bad('too_large', 'That file is larger than 2 GB');
+  const uid = nid();
+  const meta: UpMeta = { pid: req.params.id, userId: req.userRow.id, size, name: str(req.body?.name, 120) || 'clip.mp4', mimeType: str(req.body?.mimeType, 80) || 'video/mp4', createdAt: nowIso() };
+  await fs.mkdir(upDir, { recursive: true });
+  await fs.writeFile(upMetaPath(uid), JSON.stringify(meta));
+  await fs.writeFile(upPath(uid), '');
+  res.status(201).json({ uploadId: uid, chunkSize: 8 * 1024 * 1024, received: 0 });
+});
+
+projects.get('/api/projects/:id/uploads/:uploadId', ownProjectMw, async (req, res) => {
+  const m = await upMeta(req);
+  res.json({ uploadId: req.params.uploadId, size: m.size, received: await partSize(String(req.params.uploadId)) });
+});
+
+projects.put('/api/projects/:id/uploads/:uploadId', ownProjectMw, express.raw({ type: () => true, limit: CHUNK_MAX }), async (req, res) => {
+  const m = await upMeta(req);
+  const uid = String(req.params.uploadId);
+  const offset = Number(req.query.offset);
+  const body: Buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (!Number.isInteger(offset) || offset < 0) throw bad('bad_offset', 'offset must be a byte position');
+  if (!body.length) throw bad('empty_chunk', 'Chunk body is empty');
+  const have = await partSize(uid);
+  if (offset + body.length <= have) { res.json({ received: have }); return; } // already stored (a retry): nothing to do
+  if (offset !== have) throw new ApiErr(409, 'offset_mismatch', `Expected offset ${have}`);
+  if (have + body.length > m.size) throw bad('too_much', 'Chunk goes past the declared file size');
+  await fs.appendFile(upPath(uid), body);
+  res.json({ received: have + body.length });
+});
+
+projects.post('/api/projects/:id/uploads/:uploadId/complete', ownProjectMw, async (req, res) => {
+  const m = await upMeta(req);
+  const uid = String(req.params.uploadId);
+  const have = await partSize(uid);
+  if (have !== m.size) throw new ApiErr(409, 'incomplete', `Received ${have} of ${m.size} bytes`);
+  try {
+    res.status(201).json(await ingestClip(m.pid, upPath(uid), { originalname: m.name, mimetype: m.mimeType, kind: req.body?.kind, position: req.body?.position, name: req.body?.name }));
+  } finally {
+    await fs.rm(upPath(uid), { force: true }).catch(() => {});
+    await fs.rm(upMetaPath(uid), { force: true }).catch(() => {});
+  }
 });
 
 projects.delete('/api/projects/:id/clips/:clipId', ownProjectMw, async (req, res) => {

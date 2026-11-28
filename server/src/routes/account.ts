@@ -39,7 +39,7 @@ account.post('/api/auth/email/start', requireAuth, async (req, res) => {
   const email = str(req.body?.email, 200).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('bad_email', 'Enter a valid email address');
   const devCode = await startEmailCode(email);
-  res.json(devCode ? { ok: true, devCode } : { ok: true });
+  res.json(devCode ? { ok: true, devCode, autofill: true } : { ok: true });
 });
 account.post('/api/auth/email/verify', requireAuth, async (req, res) => {
   const email = str(req.body?.email, 200).toLowerCase(); const code = str(req.body?.code, 12);

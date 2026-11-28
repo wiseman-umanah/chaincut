@@ -97,7 +97,7 @@ export async function startEmailCode(email: string): Promise<string | undefined>
       if (!r.ok) console.warn('[email] resend failed', r.status, (await r.text()).slice(0, 200));
     } catch (e) { console.warn('[email] resend error', (e as Error).message); }
   }
-  return config.production ? undefined : code;
+  return config.otpAutofill ? code : undefined;
 }
 
 export async function checkEmailCode(email: string, code: string): Promise<boolean> {

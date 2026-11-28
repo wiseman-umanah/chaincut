@@ -18,7 +18,20 @@ export default function Otp() {
   const input = useRef<React.ElementRef<typeof TextInput>>(null);
 
   useEffect(() => { if (secs <= 0) return; const t = setTimeout(() => setSecs((s) => s - 1), 1000); return () => clearTimeout(t); }, [secs]);
-  useEffect(() => { setTimeout(() => input.current?.focus(), 300); }, []);
+  // Until email sending is set up, the server returns the code and we fill it in for the user, one digit at a
+  // time so it reads as "filling in" rather than a jump, then submit. (Server: OTP_AUTOFILL / RESEND_API_KEY.)
+  const [filling, setFilling] = useState(false);
+  useEffect(() => {
+    if (!dev || !/^\d{6}$/.test(dev)) { const t = setTimeout(() => input.current?.focus(), 300); return () => clearTimeout(t); }
+    setFilling(true); setMsg(''); setCode('');
+    const timers = dev.split('').map((_, i) => setTimeout(() => {
+      const v = dev.slice(0, i + 1);
+      setCode(v);
+      if (v.length === 6) { setFilling(false); submit(v); }
+    }, 500 + i * 110));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dev]);
 
   const submit = async (c: string) => {
     setMsg('Checking…');
@@ -30,7 +43,7 @@ export default function Otp() {
   return (
     <Screen header={<AuthNav step="Step 2 of 4" />}>
       <Title text={'Check your\n*inbox*'} size={48} accent={C.a1} style={{ marginTop: 10 }} />
-      <T w="m" size={15} color={C.mute} style={{ marginTop: 10 }}>We sent a 6 digit code to {email || 'you'}.</T>
+      <T w="m" size={15} color={C.mute} style={{ marginTop: 10 }}>{dev ? `Verifying ${email || 'your email'}. Your code is filled in for you.` : `We sent a 6 digit code to ${email || 'you'}.`}</T>
       <Pressable onPress={() => input.current?.focus()} style={{ marginTop: 26 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {Array.from({ length: 6 }).map((_, i) => (
@@ -44,7 +57,7 @@ export default function Otp() {
       <View style={{ minHeight: 26, marginTop: 18, alignItems: 'center' }}>
         {msg ? <T w="m" size={15} color={msg === 'Checking…' ? C.mute : C.err} align="center">{msg}</T> : secs > 0 ? <Cap size={15}>Resend code in 0:{secs < 10 ? '0' : ''}{secs}</Cap> : <Pressable onPress={resend}><T w="s" size={15} style={{ textDecorationLine: 'underline' }}>Resend code</T></Pressable>}
       </View>
-      {dev ? <T size={14} color={C.mute} align="center" style={{ marginTop: 14 }}>Dev server code: <T w="s" size={14} mono>{dev}</T></T> : null}
+      {filling ? <T size={14} color={C.mute} align="center" style={{ marginTop: 14 }}>Filling in your code…</T> : null}
     </Screen>
   );
 }

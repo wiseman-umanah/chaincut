@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="ChainCut logo mark"><g transform="translate(0 0) scale(1)"><rect width="200" height="200" rx="46" fill="#0b0b0b"/><g transform="translate(100 100) scale(1.22) translate(-97 -100)">
+<rect x="34" y="70" width="84" height="60" rx="30" fill="none" stroke="#cfd8ff" stroke-width="14"/>
+<path d="M160 114A30 30 0 0 1 136 130H112A30 30 0 0 1 112 70H136A30 30 0 0 1 160 86" fill="none" stroke="#e1f2ae" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<clipPath id="lo"><rect x="78" y="101" width="50" height="40"/></clipPath>
+<rect x="34" y="70" width="84" height="60" rx="30" fill="none" stroke="#cfd8ff" stroke-width="14" clip-path="url(#lo)"/></g></g></svg>
